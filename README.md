@@ -20,8 +20,6 @@ app.log  ──▶  Filebeat  ──▶  Logstash (:5044)  ──▶  Elasticsea
 | **Logstash** | `5044` | Binary Lumberjack (Beats TCP) | **No** (`GET` fails with protocol error) | Receives logs from Filebeat, parses them with Grok, and sends them to Elasticsearch. |
 | **Filebeat** | None | Outbound TCP to `:5044` | No | Watches `app.log` and forwards new lines to Logstash. |
 
-> **Important Note on Port `5044`:** Visiting `http://localhost:5044` in a browser sends an HTTP `GET` request, which causes Logstash to log: `InvalidFrameProtocolException: Invalid version of beats protocol: 69` (ASCII `69` = `'E'` from `GET`). This is completely normal. Logstash's port `5044` is strictly a backend pipe for Beats, not a webpage.
-
 ---
 
 ## 2. Project Structure
@@ -106,6 +104,23 @@ input {
 filter {
   grok {
     match => { "message" => "%{LOGLEVEL:log_level} %{GREEDYDATA:log_message}" }
+  }
+
+  mutate {
+    uppercase => [ "log_level" ]                    
+    strip     => [ "log_message" ]
+    add_field => { "environment" => "local" }
+    remove_field => [ "agent.ephemeral_id", "ecs" ]
+  }
+
+  if [log_level] == "ERROR" {
+    mutate {
+      add_tag => [ "needs_attention" ]
+    }
+  }
+
+  if [log_message] =~ /healthcheck|ping/ {
+    drop { }
   }
 }
 

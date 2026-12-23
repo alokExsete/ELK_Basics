@@ -1,0 +1,5 @@
+INFO Order 1025 confirmed
+INFO User profile updated
+WARN Disk usage reached 82 percent
+WARN Slow database query detected
+ERROR Redis cache timeout

@@ -92,7 +92,55 @@ services:
 
 ---
 
-## 4. Common Issues & Fixes Encountered
+## 4. `logstash.conf`
+
+This pipeline listens for Beats on port `5044`, splits each log line into `log_level` and `log_message` using Grok, prints the parsed event to stdout for debugging, and writes to a daily Elasticsearch index (`app-logs-YYYY.MM.dd`).
+
+```conf
+input {
+  beats {
+    port => 5044
+  }
+}
+
+filter {
+  grok {
+    match => { "message" => "%{LOGLEVEL:log_level} %{GREEDYDATA:log_message}" }
+  }
+}
+
+output {
+  elasticsearch {
+    hosts => ["http://elasticsearch:9200"]
+    index => "app-logs-%{+YYYY.MM.dd}"
+  }
+  stdout {
+    codec => rubydebug
+  }
+}
+```
+
+---
+
+## 5. `filebeat.yml`
+
+This configuration tells Filebeat to watch the mounted `app.log` file and forward every new line to Logstash over port `5044`.
+
+```yaml
+filebeat.inputs:
+  - type: filestream
+    id: local-app-logs
+    enabled: true
+    paths:
+      - /usr/share/filebeat/logs/app.log
+
+output.logstash:
+  hosts: ["logstash:5044"]
+```
+
+---
+
+## 6. Common Issues & Fixes Encountered
 
 ### Issue 1: `property filebeat is not allowed` in `docker-compose.yml`
 
@@ -136,7 +184,7 @@ services:
 
 ---
 
-## 5. Essential Docker Commands
+## 7. Essential Docker Commands
 
 Run these in PowerShell inside `C:\Users\ALOK\Desktop\elk-local`:
 
@@ -163,7 +211,7 @@ docker compose down
 
 ---
 
-## 6. Testing Live Log Streaming (`app.log`)
+## 8. Testing Live Log Streaming (`app.log`)
 
 Open `C:\Users\ALOK\Desktop\elk-local\app.log`, append lines matching the `LEVEL message` format, press **Enter** after the last line, and save:
 
@@ -179,7 +227,7 @@ Wait \~5–10 seconds, then refresh **Kibana → Discover (`app-logs*`)**.
 
 ---
 
-## 7. Essential Kibana Dev Tools Commands
+## 9. Essential Kibana Dev Tools Commands
 
 Access at: `http://localhost:5601/app/dev_tools#/console`
 
@@ -210,19 +258,7 @@ POST /app-logs*/_delete_by_query
 
 ---
 
-```
-docker compose up -d filebeat
-
-dcoker compose up -d 
-
-docker compose up -d filebeat
-
-
-
-```
-
-
-## 8. Viewing & Filtering Logs in Kibana Discover
+## 10. Viewing & Filtering Logs in Kibana Discover
 
 1. Open `http://localhost:5601` → **☰ Menu** → **Analytics** → **Discover**.
 2. Select **`app-logs*`** in the top-left index dropdown.
@@ -234,7 +270,7 @@ docker compose up -d filebeat
 
 ---
 
-## 9. Building a Bar Chart Dashboard (Kibana Lens)
+## 11. Building a Bar Chart Dashboard (Kibana Lens)
 
 1. Open **☰ Menu** → **Analytics** → **Dashboards** → **Create dashboard** → **Create visualization**.
 2. Confirm **`app-logs*`** is selected in the top-left dropdown.
@@ -246,7 +282,7 @@ docker compose up -d filebeat
 
 ---
 
-## 10. Next Steps to Explore
+## 12. Next Steps to Explore
 
 1. **Realistic API Log Parsing:** Upgrade `logstash.conf` Grok rules to parse timestamps, HTTP methods, endpoints, status codes, and latency (e.g., `2026-12-23 13:45:10 ERROR /api/v1/login 500 245ms Invalid credentials`).
 2. **Real App Integration:** Connect a Python (FastAPI), Node.js, or Go app to write structured logs directly into `app.log`.
